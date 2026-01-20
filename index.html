@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tổng Hợp Mô Phỏng Địa Lý 6 - 3D & Tương Tác</title>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: #0F172A; }
+        
+        /* THANH ĐIỀU HƯỚNG */
+        #navbar {
+            height: 60px;
+            background: #1E293B;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 100;
+            overflow-x: auto; /* Cho phép cuộn ngang trên điện thoại */
+            white-space: nowrap;
+        }
+
+        .brand {
+            font-weight: bold;
+            color: #38BDF8;
+            font-size: 18px;
+            margin-right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-btn {
+            background: transparent;
+            color: #94A3B8;
+            border: 1px solid #334155;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .nav-btn:hover { background: #334155; color: white; }
+        
+        .nav-btn.active {
+            background: #0EA5E9;
+            color: white;
+            border-color: #0EA5E9;
+            box-shadow: 0 0 10px rgba(14, 165, 233, 0.4);
+        }
+
+        /* KHUNG HIỂN THỊ CHÍNH */
+        #viewport {
+            flex: 1;
+            width: 100%;
+            border: none;
+            background: #020617;
+        }
+
+        /* LOGO / INTRO */
+        #intro-screen {
+            position: absolute;
+            top: 60px; left: 0; right: 0; bottom: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            pointer-events: none;
+            z-index: 0;
+        }
+        #intro-screen h1 { margin: 0; font-size: 2rem; color: #38BDF8; }
+        #intro-screen p { color: #94A3B8; }
+
+    </style>
+</head>
+<body>
+
+    <div id="navbar">
+        <div class="brand">🌍 ĐỊA LÝ 6</div>
+        <button class="nav-btn" onclick="loadSim('h1', this)">1. Chuyển Động & Mùa</button>
+        <button class="nav-btn" onclick="loadSim('h4', this)">2. Tự Quay & Coriolis (3D)</button>
+        <button class="nav-btn" onclick="loadSim('h2', this)">3. Thủy Triều</button>
+        <button class="nav-btn" onclick="loadSim('h5', this)">4. Sóng & Rừng Phi Lao</button>
+        <button class="nav-btn" onclick="loadSim('h3', this)">5. Núi Lửa (3D)</button>
+    </div>
+
+    <div id="intro-screen">
+        <h1>Phòng Thí Nghiệm Ảo</h1>
+        <p>Vui lòng chọn bài học trên thanh menu để bắt đầu</p>
+    </div>
+
+    <iframe id="viewport"></iframe>
+
+    <textarea id="src-h1" style="display:none;">
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng Tổng Hợp: Chuyển Động Trái Đất</title>
+    <style>
+        :root { --bg-color: #0F172A; --panel-bg: #1E293B; --text-color: #F8FAFC; --highlight: #38BDF8; --sun-color: #FBBF24; --day-color: #FFD700; --night-color: #334155; --summer-hot: #EF4444; --winter-cold: #3B82F6; --equator-color: #FF4500; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        h2 { margin: 15px 0 5px; color: var(--sun-color); text-transform: uppercase; letter-spacing: 1px; }
+        .subtitle { font-size: 0.9em; color: #94A3B8; margin-bottom: 20px; }
+        .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 95%; max-width: 1000px; background: var(--panel-bg); padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .visual-panel { background: rgba(0,0,0,0.3); border-radius: 12px; height: 320px; position: relative; display: flex; justify-content: center; align-items: center; border: 1px solid rgba(255,255,255,0.1); }
+        .panel-title { position: absolute; top: 10px; left: 10px; font-weight: bold; font-size: 0.9em; color: var(--highlight); background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 4px; }
+        .orbit-system { position: relative; width: 280px; height: 280px; }
+        .orbit-path { width: 100%; height: 100%; border: 1px dashed #64748B; border-radius: 50%; position: absolute; }
+        .sun { width: 40px; height: 40px; background: radial-gradient(circle, #FFF, var(--sun-color)); border-radius: 50%; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 25px var(--sun-color); }
+        .earth-dot { width: 16px; height: 16px; background: #38BDF8; border-radius: 50%; position: absolute; top: 0; left: 50%; margin-left: -8px; margin-top: -8px; box-shadow: 0 0 8px #38BDF8; }
+        .orbit-label { position: absolute; font-size: 10px; color: #94A3B8; text-align: center; width: 60px; }
+        .earth-container { width: 200px; height: 200px; position: relative; }
+        .globe { width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #38BDF8, #1E3A8A); transform: rotate(-23.5deg); position: relative; overflow: hidden; box-shadow: inset -10px -10px 20px rgba(0,0,0,0.6); }
+        .axis { position: absolute; top: -30px; bottom: -30px; left: 50%; width: 2px; background: rgba(255,255,255,0.6); transform: rotate(-23.5deg); z-index: 10; }
+        .shadow-overlay { position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: linear-gradient(90deg, rgba(0,0,0,0.85) 50%, transparent 50%); transition: transform 0.1s linear; z-index: 5; pointer-events: none; }
+        .vietnam-star { position: absolute; top: 36%; left: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); z-index: 2; filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.8)); }
+        .star-shape { fill: var(--day-color); stroke: #B8860B; stroke-width: 1; }
+        .latitude-line { position: absolute; top: 36%; left: 0; width: 100%; height: 1px; border-top: 1px dotted rgba(255, 215, 0, 0.5); z-index: 1; }
+        .lat-label { position: absolute; top: 36%; right: 5px; font-size: 9px; color: rgba(255, 215, 0, 0.7); transform: translateY(-50%); }
+        .equator-line { position: absolute; top: 50%; left: 0; width: 100%; height: 2px; background: var(--equator-color); box-shadow: 0 0 5px var(--equator-color); z-index: 1; opacity: 0.9; }
+        .equator-label { position: absolute; top: 50%; left: 5px; transform: translateY(-50%); font-size: 10px; color: var(--equator-color); font-weight: bold; text-shadow: 0 0 2px black; }
+        .consequences-box { grid-column: 1 / -1; background: rgba(255,255,255,0.05); border-radius: 12px; padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .result-item { display: flex; flex-direction: column; gap: 10px; }
+        .result-header { font-weight: bold; color: var(--highlight); margin-bottom: 5px; border-bottom: 1px solid #334155; padding-bottom: 5px;}
+        .day-night-bar { width: 100%; height: 35px; background: var(--night-color); border-radius: 15px; overflow: hidden; position: relative; display: flex; align-items: center; border: 1px solid rgba(255,255,255,0.1); }
+        .day-part { height: 100%; background: var(--day-color); width: 50%; transition: width 0.2s ease; display: flex; align-items: center; justify-content: center; color: #000; font-size: 13px; font-weight: bold; white-space: nowrap; overflow: hidden; box-shadow: 2px 0 10px rgba(0,0,0,0.2); }
+        .night-part-label { position: absolute; right: 15px; font-size: 13px; color: #AAA; font-weight: bold; }
+        .season-meter { width: 100%; height: 10px; background: linear-gradient(90deg, var(--winter-cold), #84CC16, var(--summer-hot), #84CC16, var(--winter-cold)); border-radius: 5px; position: relative; margin-top: 10px; }
+        .season-indicator { width: 14px; height: 14px; background: #FFF; border: 2px solid #000; border-radius: 50%; position: absolute; top: -3px; left: 50%; transform: translateX(-50%); transition: left 0.2s; }
+        .season-text { text-align: center; font-size: 1.2em; font-weight: bold; color: var(--text-color); margin-top: 5px; }
+        .controls-area { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 10px; }
+        input[type=range] { width: 80%; cursor: pointer; }
+        .btn-play { background: var(--highlight); color: #000; border: none; padding: 10px 30px; border-radius: 25px; font-weight: bold; cursor: pointer; font-size: 1.1em; transition: all 0.2s; }
+        .btn-play:hover { background: #0EA5E9; transform: scale(1.05); }
+        .btn-play.paused { background: #EF4444; color: white; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        .status-message { height: 20px; font-size: 0.9em; font-weight: bold; color: var(--day-color); text-align: center; }
+        @media (max-width: 600px) { .dashboard { grid-template-columns: 1fr; } .consequences-box { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <h2>Mô Phỏng Chuyển Động Trái Đất</h2>
+    <div class="subtitle">Quan sát tại 16°00′N 108°00′E (Việt Nam)</div>
+    <div class="dashboard">
+        <div class="visual-panel">
+            <div class="panel-title">1. Góc nhìn Vũ trụ</div>
+            <div class="orbit-system">
+                <div class="orbit-path"></div>
+                <div class="sun"></div>
+                <div class="earth-dot" id="earthOrbit"></div>
+                <div class="orbit-label" style="top: -20px; left: 50%; transform: translateX(-50%); color: #84CC16; font-weight:bold;">Xuân (21/3)</div>
+                <div class="orbit-label" style="bottom: -20px; left: 50%; transform: translateX(-50%); color: #FBBF24; font-weight:bold;">Thu (23/9)</div>
+                <div class="orbit-label" style="left: -40px; top: 50%; transform: translateY(-50%); color: #EF4444; font-weight:bold;">Hạ (22/6)</div>
+                <div class="orbit-label" style="right: -40px; top: 50%; transform: translateY(-50%); color: #3B82F6; font-weight:bold;">Đông (22/12)</div>
+            </div>
+        </div>
+        <div class="visual-panel">
+            <div class="panel-title">2. Góc nhìn Trái Đất (Cận cảnh)</div>
+            <div class="earth-container">
+                <div class="axis"></div>
+                <div style="position: absolute; top: -45px; left: 85px; font-size: 12px; color: #aaa;">Bắc (N)</div>
+                <div class="globe">
+                    <div class="equator-line"></div>
+                    <div class="equator-label">Xích đạo (0°)</div>
+                    <div class="latitude-line"></div>
+                    <div class="lat-label">16°N</div>
+                    <svg class="vietnam-star" viewBox="0 0 24 24">
+                        <path class="star-shape" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>
+                    <div class="shadow-overlay" id="shadowOverlay"></div>
+                </div>
+            </div>
+            <div style="position: absolute; bottom: 10px; font-size: 11px; color: var(--day-color); display: flex; align-items: center; gap: 5px;">
+                <svg width="12" height="12" viewBox="0 0 24 24"><path fill="#FFD700" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                Việt Nam (16°00′N 108°00′E)
+            </div>
+        </div>
+        <div class="consequences-box">
+            <div class="result-item">
+                <div class="result-header">Hệ quả 1: Các Mùa trong năm</div>
+                <div class="season-text" id="seasonText">Mùa Xuân</div>
+                <div style="font-size: 0.9em; color: #94A3B8; text-align: center;" id="seasonDesc">Thời tiết ấm áp</div>
+                <div style="margin-top: 15px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 10px; color: #64748B; margin-bottom: 2px;">
+                        <span>Đông</span><span>Xuân</span><span>Hạ</span><span>Thu</span><span>Đông</span>
+                    </div>
+                    <div class="season-meter">
+                        <div class="season-indicator" id="seasonIndicator"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="result-item">
+                <div class="result-header">Hệ quả 2: Thời lượng Ngày & Đêm</div>
+                <div style="text-align: center; margin-bottom: 10px;">
+                    <span id="dayHours" style="font-weight: bold; color: var(--day-color);">12h</span> Sáng 
+                    <span style="color: #64748B;">/</span> 
+                    <span id="nightHours" style="font-weight: bold; color: #94A3B8;">12h</span> Tối
+                </div>
+                <div class="day-night-bar">
+                    <div class="day-part" id="dayBar">Ngày (Sáng)</div>
+                    <div class="night-part-label">Đêm (Tối)</div>
+                </div>
+                <div style="font-size: 11px; color: #64748B; margin-top: 5px; text-align: center;">
+                    Quan sát tại 16°N (Đà Nẵng)
+                </div>
+            </div>
+        </div>
+        <div class="controls-area">
+            <div class="status-message" id="statusMessage"></div>
+            <input type="range" id="mainSlider" min="0" max="360" value="90" oninput="updateSim(this.value)">
+            <button class="btn-play" id="btnPlay" onclick="togglePlay()">Chạy / Dừng</button>
+        </div>
+    </div>
+    <script>
+        let angle = 90; let isPlaying = false; let animFrame;
+        const earthOrbit = document.getElementById('earthOrbit');
+        const shadowOverlay = document.getElementById('shadowOverlay');
+        const slider = document.getElementById('mainSlider');
+        const btnPlay = document.getElementById('btnPlay');
+        const statusMessage = document.getElementById('statusMessage');
+        const seasonText = document.getElementById('seasonText');
+        const seasonDesc = document.getElementById('seasonDesc');
+        const seasonIndicator = document.getElementById('seasonIndicator');
+        const dayBar = document.getElementById('dayBar');
+        const dayHoursText = document.getElementById('dayHours');
+        const nightHoursText = document.getElementById('nightHours');
+
+        function updateSim(val) {
+            angle = parseFloat(val);
+            const rad = angle * (Math.PI / 180);
+            const x = 50 + (45 * Math.cos(rad)); 
+            const y = 50 - (45 * Math.sin(rad)); 
+            earthOrbit.style.left = x + '%'; earthOrbit.style.top = y + '%';
+            shadowOverlay.style.transform = `rotate(${angle + 90}deg)`;
+            let variation = 1.3 * Math.cos(rad);
+            let dayLength = 12 - variation;
+            let nightLength = 24 - dayLength;
+            dayHoursText.innerText = dayLength.toFixed(1) + 'h';
+            nightHoursText.innerText = nightLength.toFixed(1) + 'h';
+            let dayPercent = (dayLength / 24) * 100;
+            dayBar.style.width = dayPercent + '%';
+            let seasonPercent = (angle / 360) * 100;
+            seasonIndicator.style.left = seasonPercent + '%';
+            if (angle >= 80 && angle < 100) { seasonText.innerText = "Xuân Phân (21/3)"; seasonDesc.innerText = "Ấm áp, Ngày = Đêm"; seasonText.style.color = "#84CC16"; } 
+            else if (angle >= 100 && angle < 170) { seasonText.innerText = "Mùa Hè"; seasonDesc.innerText = "Nóng bức, Ngày dài hơn Đêm"; seasonText.style.color = "#EF4444"; } 
+            else if (angle >= 170 && angle < 190) { seasonText.innerText = "Hạ Chí (22/6)"; seasonDesc.innerText = "Nóng nhất, Ngày dài nhất"; seasonText.style.color = "#EF4444"; } 
+            else if (angle >= 190 && angle < 260) { seasonText.innerText = "Mùa Thu"; seasonDesc.innerText = "Mát mẻ, Ngày ngắn dần"; seasonText.style.color = "#FBBF24"; } 
+            else if (angle >= 260 && angle < 280) { seasonText.innerText = "Thu Phân (23/9)"; seasonDesc.innerText = "Mát mẻ, Ngày = Đêm"; seasonText.style.color = "#FBBF24"; } 
+            else if (angle >= 280 && angle < 350) { seasonText.innerText = "Mùa Đông"; seasonDesc.innerText = "Lạnh giá, Đêm dài hơn Ngày"; seasonText.style.color = "#3B82F6"; } 
+            else { seasonText.innerText = "Đông Chí (22/12)"; seasonDesc.innerText = "Lạnh nhất, Đêm dài nhất"; seasonText.style.color = "#3B82F6"; }
+        }
+        function togglePlay() { if (isPlaying) { stopAnimation(); } else { startAnimation(); } }
+        function startAnimation() { isPlaying = true; btnPlay.innerText = "Dừng lại"; btnPlay.classList.remove("paused"); statusMessage.innerText = ""; loop(); }
+        function stopAnimation() { isPlaying = false; cancelAnimationFrame(animFrame); btnPlay.innerText = "Tiếp tục chạy"; btnPlay.classList.add("paused"); }
+        function loop() {
+            if (!isPlaying) return;
+            angle += 0.5; if (angle >= 360) angle = 0;
+            slider.value = angle; updateSim(angle);
+            if (angle === 90 || angle === 180 || angle === 270 || angle === 0) { stopAnimation(); statusMessage.innerText = "ĐÃ TỰ ĐỘNG DỪNG ĐỂ QUAN SÁT!"; return; }
+            animFrame = requestAnimationFrame(loop);
+        }
+        updateSim(90);
+    </script>
+</body>
+</html>
+    </textarea>
+
+    <textarea id="src-h4" style="display:none;">
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thí Nghiệm: Chuyển Động Tự Quay & Hệ Quả</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background-color: #000; color: white; }
+        #canvas-container { width: 100vw; height: 100vh; display: block; cursor: move; }
+        #ui-container { position: absolute; top: 15px; left: 15px; background: rgba(0, 15, 30, 0.85); padding: 12px; border-radius: 8px; border: 1px solid #4da6ff; width: 230px; box-shadow: 0 4px 10px rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 10; }
+        h1 { font-size: 14px; margin: 0 0 8px 0; color: #4da6ff; text-transform: uppercase; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        p.desc { font-size: 11px; color: #ccc; margin-bottom: 10px; line-height: 1.3; }
+        .control-group { margin-bottom: 8px; }
+        label { display: block; font-size: 11px; margin-bottom: 2px; color: #aaa; }
+        button { background: #0055aa; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: all 0.2s; width: 100%; margin-bottom: 4px; text-align: left; display: flex; justify-content: space-between; align-items: center; }
+        button:hover { background: #004488; }
+        button.active { background: #00aa55; font-weight: bold; }
+        button.active::after { content: "✔"; }
+        input[type=range] { width: 100%; cursor: pointer; height: 6px; }
+        #info-box { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.7); padding: 8px 20px; border-radius: 20px; border: 1px solid #666; text-align: center; font-size: 14px; width: auto; min-width: 300px; pointer-events: none; z-index: 10; }
+        #rotate-hint { position: absolute; top: 20px; right: 20px; color: rgba(255,255,255,0.5); font-size: 12px; font-style: italic; pointer-events: none; z-index: 5; }
+        .highlight { color: #ffeb3b; font-weight: bold; }
+        #coriolis-legend { display: none; margin-top: 10px; padding-top: 5px; border-top: 1px dashed #555; font-size: 10px; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 2px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; display: inline-block; }
+        .arrow-icon { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 8px solid; display: inline-block; margin-right: 6px; transform: rotate(45deg); }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+    <div id="ui-container">
+        <h1>Bảng Điều Khiển</h1>
+        <p class="desc">Chủ đề: Chuyển động tự quay & Hệ quả (Địa lý 6)</p>
+        <div class="control-group"><button id="btn-toggle-rotation" class="active">Tự quay</button></div>
+        <div class="control-group"><label>Tốc độ quay:</label><input type="range" id="slider-speed" min="0" max="5" step="0.1" value="1"></div>
+        <div class="control-group"><button id="btn-toggle-axis">Trục Trái Đất (23.5°)</button></div>
+        <div class="control-group" style="margin-top: 10px; border-top: 1px solid #333; padding-top: 5px;"><label style="color: #ff9900; font-weight: bold;">HỆ QUẢ ĐỊA LÝ:</label><button id="btn-toggle-coriolis">Lực Coriolis (Vẽ đường)</button></div>
+        <div id="coriolis-legend">
+            <div class="legend-item"><span class="arrow-icon" style="border-bottom-color: #FFFF00;"></span>Bắc BC: Lệch phải</div>
+            <div class="legend-item"><span class="arrow-icon" style="border-bottom-color: #FF4400;"></span>Nam BC: Lệch trái</div>
+            <p style="margin-top:4px; font-style: italic; color: #888;">(Vật di chuyển vẽ ra đường cong)</p>
+        </div>
+    </div>
+    <div id="rotate-hint">🖱️ Kéo chuột để xoay góc nhìn</div>
+    <div id="info-box"><span id="info-text">Quan sát điểm <b style="color:red">ĐỎ</b> để thấy ngày đêm luân phiên.</span></div>
+    <div id="canvas-container"></div>
+    <script>
+        let scene, camera, renderer, controls, earth, earthGroup, axisLine, sunLight, starField;
+        let coriolisParticles = []; let isRotating = true; let isCoriolisActive = false; let rotationSpeed = 0.005; let markerMesh;
+        function init() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000); camera.position.set(0, 15, 60); camera.lookAt(0, 0, 0);
+            renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight); renderer.setPixelRatio(window.devicePixelRatio); renderer.shadowMap.enabled = true; container.appendChild(renderer.domElement);
+            controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.05; controls.minDistance = 20; controls.maxDistance = 200;
+            createStars(); createSun(); createEarthSystem();
+            window.addEventListener('resize', onWindowResize, false); setupControls(); animate();
+        }
+        function createStars() {
+            const starGeometry = new THREE.BufferGeometry(); const starVertices = [];
+            for(let i=0; i<3000; i++) { starVertices.push((Math.random()-0.5)*400, (Math.random()-0.5)*400, (Math.random()-0.5)*400); }
+            starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+            starField = new THREE.Points(starGeometry, new THREE.PointsMaterial({color: 0xffffff, size: 0.15})); scene.add(starField);
+        }
+        function createSun() {
+            sunLight = new THREE.DirectionalLight(0xffffff, 1.4); sunLight.position.set(40, 5, 30); sunLight.castShadow = true; scene.add(sunLight);
+            scene.add(new THREE.AmbientLight(0x404040));
+            const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(4, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffffaa }));
+            sunMesh.position.copy(sunLight.position.clone().normalize().multiplyScalar(45));
+            const glowMesh = new THREE.Mesh(new THREE.SphereGeometry(6, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.3 })); sunMesh.add(glowMesh);
+            scene.add(sunMesh);
+        }
+        function createEarthTexture() {
+            const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 512; const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#004488'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#228B22';
+            for (let i = 0; i < 60; i++) { ctx.beginPath(); ctx.arc(Math.random() * canvas.width, Math.random() * canvas.height * 0.8 + canvas.height * 0.1, Math.random() * 60 + 10, 0, Math.PI * 2); ctx.fill(); }
+            ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 1;
+            for(let i=1; i<10; i++) { ctx.beginPath(); ctx.moveTo(0, (i/10)*canvas.height); ctx.lineTo(canvas.width, (i/10)*canvas.height); ctx.stroke(); }
+            for(let i=1; i<20; i++) { ctx.beginPath(); ctx.moveTo((i/20)*canvas.width, 0); ctx.lineTo((i/20)*canvas.width, canvas.height); ctx.stroke(); }
+            ctx.strokeStyle = 'rgba(255,255,0,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, canvas.height / 2); ctx.lineTo(canvas.width, canvas.height / 2); ctx.stroke();
+            return new THREE.CanvasTexture(canvas);
+        }
+        function createEarthSystem() {
+            earthGroup = new THREE.Group();
+            earth = new THREE.Mesh(new THREE.SphereGeometry(10, 64, 64), new THREE.MeshStandardMaterial({ map: createEarthTexture(), roughness: 0.7 }));
+            earth.castShadow = true; earth.receiveShadow = true;
+            axisLine = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 28, 8), new THREE.MeshBasicMaterial({ color: 0xff3333 })); axisLine.visible = false;
+            markerMesh = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+            const lat = 21 * (Math.PI / 180), lon = -1.5, r = 10;
+            markerMesh.position.set(r * Math.cos(lat) * Math.sin(lon), r * Math.sin(lat), r * Math.cos(lat) * Math.cos(lon));
+            earth.add(markerMesh); earthGroup.add(earth); earthGroup.add(axisLine); earthGroup.rotation.z = 23.5 * (Math.PI / 180); scene.add(earthGroup);
+        }
+        function createArrowObject(color) {
+            const group = new THREE.Group();
+            group.add(new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 12), new THREE.MeshBasicMaterial({ color: color })));
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.8, 8), new THREE.MeshBasicMaterial({ color: color })); cone.rotateX(Math.PI/2); cone.position.z = 0.5; group.add(cone);
+            return group;
+        }
+        function initCoriolisParticles() {
+            const createParticle = (hemisphere, color) => {
+                const mesh = createArrowObject(color); earth.add(mesh); mesh.visible = false;
+                const trailLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: color, opacity: 0.7, transparent: true })); earth.add(trailLine); trailLine.visible = false;
+                return { mesh: mesh, trail: trailLine, trailPoints: [], hemisphere: hemisphere, startLat: hemisphere === 'north' ? 65 : -65, currentLat: hemisphere === 'north' ? 65 : -65, currentLon: 0, speedLat: 0.25, offsetLon: 0 };
+            };
+            for(let i=0; i<8; i++) { let p = createParticle('north', 0xFFFF00); p.currentLon = (i/8)*360; coriolisParticles.push(p); }
+            for(let i=0; i<8; i++) { let p = createParticle('south', 0xFF4400); p.currentLon = (i/8)*360; coriolisParticles.push(p); }
+        }
+        function updateCoriolisParticles() {
+            if (!isCoriolisActive) { coriolisParticles.forEach(p => { p.mesh.visible = false; p.trail.visible = false; }); return; }
+            const r = 10.1;
+            coriolisParticles.forEach(p => {
+                p.mesh.visible = true; p.trail.visible = true;
+                if (p.hemisphere === 'north') { p.currentLat -= p.speedLat; p.offsetLon -= 0.3; if (p.currentLat < 5) { p.currentLat = p.startLat; p.offsetLon = 0; p.trailPoints = []; } } 
+                else { p.currentLat += p.speedLat; p.offsetLon -= 0.3; if (p.currentLat > -5) { p.currentLat = p.startLat; p.offsetLon = 0; p.trailPoints = []; } }
+                const latRad = p.currentLat * (Math.PI/180), lonRad = (p.currentLon + p.offsetLon) * (Math.PI/180);
+                const currentPos = new THREE.Vector3(r * Math.cos(latRad) * Math.sin(lonRad), r * Math.sin(latRad), r * Math.cos(latRad) * Math.cos(lonRad));
+                p.mesh.position.copy(currentPos);
+                p.trailPoints.push(currentPos.clone()); if (p.trailPoints.length > 200) p.trailPoints.shift(); p.trail.geometry.setFromPoints(p.trailPoints);
+                p.mesh.up.copy(currentPos).normalize(); p.mesh.lookAt(new THREE.Vector3(0,0,0)); 
+            });
+        }
+        function onWindowResize() { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
+        function setupControls() {
+            const btnToggle = document.getElementById('btn-toggle-rotation'), sliderSpeed = document.getElementById('slider-speed');
+            const btnAxis = document.getElementById('btn-toggle-axis'), btnCoriolis = document.getElementById('btn-toggle-coriolis'), infoText = document.getElementById('info-text');
+            btnToggle.addEventListener('click', () => { isRotating = !isRotating; btnToggle.classList.toggle('active'); });
+            sliderSpeed.addEventListener('input', (e) => { rotationSpeed = parseFloat(e.target.value) * 0.005; });
+            btnAxis.addEventListener('click', () => { axisLine.visible = !axisLine.visible; btnAxis.classList.toggle('active'); });
+            btnCoriolis.addEventListener('click', () => { isCoriolisActive = !isCoriolisActive; btnCoriolis.classList.toggle('active'); document.getElementById('coriolis-legend').style.display = isCoriolisActive ? 'block' : 'none'; infoText.innerHTML = isCoriolisActive ? "Vệt đường cho thấy sự lệch hướng khi vật di chuyển về Xích đạo." : "Quan sát điểm <b style='color:red'>ĐỎ</b> để thấy ngày đêm luân phiên."; });
+            initCoriolisParticles();
+        }
+        function animate() {
+            requestAnimationFrame(animate); if (controls) controls.update();
+            if (isRotating && earth) earth.rotation.y += rotationSpeed;
+            updateCoriolisParticles();
+            if (markerMesh && earth && !isCoriolisActive) {
+                const vector = new THREE.Vector3(); markerMesh.getWorldPosition(vector);
+                const dot = vector.normalize().dot(sunLight.position.clone().normalize());
+                document.getElementById('info-text').innerHTML = dot > 0.1 ? "Điểm đỏ đang là <span class='highlight'>BAN NGÀY</span>" : (dot < -0.1 ? "Điểm đỏ đang là <span class='highlight'>BAN ĐÊM</span>" : "Điểm đỏ đang là <span class='highlight'>HOÀNG HÔN / BÌNH MINH</span>");
+            }
+            renderer.render(scene, camera);
+        }
+        init();
+    </script>
+</body>
+</html>
+    </textarea>
+
+    <textarea id="src-h2" style="display:none;">
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng Thủy Triều - Địa Lý Lớp 6</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #050510; font-family: 'Segoe UI', sans-serif; color: white; display: flex; flex-direction: column; align-items: center; }
+        #simulation-container { position: relative; width: 100vw; height: 100vh; }
+        canvas { display: block; }
+        #ui-panel { position: absolute; bottom: 20px; left: 20px; background: rgba(255, 255, 255, 0.9); color: #333; padding: 10px 20px; border-radius: 15px; box-shadow: 0 0 20px rgba(100, 200, 255, 0.5); width: auto; min-width: 300px; max-width: 600px; text-align: center; display: flex; flex-direction: column; gap: 8px; border: 2px solid #4facfe; }
+        #info-panel { position: absolute; top: 20px; left: 20px; background: rgba(0, 0, 0, 0.7); border: 2px solid #ffd200; padding: 15px; border-radius: 10px; max-width: 300px; }
+        h2, h3 { margin: 0 0 5px 0; font-size: 1.1rem; }
+        .status-text { font-size: 1em; font-weight: bold; color: #ffd200; }
+        .description { font-size: 0.85em; color: #ddd; }
+        .controls { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
+        button { padding: 6px 14px; font-size: 0.9em; cursor: pointer; background-color: #4facfe; color: white; border: none; border-radius: 25px; transition: transform 0.2s, background-color 0.2s; font-weight: bold; }
+        button:hover { background-color: #00f2fe; transform: scale(1.05); }
+        button.active { background-color: #ff5e62; }
+        input[type=range] { width: 180px; cursor: pointer; }
+        label { font-size: 0.9em; font-weight: bold; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+        @media (max-width: 600px) { #ui-panel { left: 50%; transform: translateX(-50%); width: 90%; bottom: 10px; padding: 8px; } input[type=range] { width: 120px; } }
+    </style>
+</head>
+<body>
+    <div id="simulation-container">
+        <div id="info-panel">
+            <h3>Thông tin Thủy Triều</h3>
+            <div id="status-display" class="status-text">Đang tải...</div>
+            <p id="desc-display" class="description">Quan sát vị trí Mặt Trăng và Mặt Trời.</p>
+        </div>
+        <canvas id="spaceCanvas"></canvas>
+        <div id="ui-panel">
+            <h2>Bộ Điều Khiển Thí Nghiệm</h2>
+            <div class="controls">
+                <div><label for="moonSlider">Xoay Mặt Trăng:</label><input type="range" id="moonSlider" min="0" max="360" value="0"></div>
+                <button id="btnAuto">▶ Tự động chạy</button>
+                <label><input type="checkbox" id="checkForce" checked> Hiển thị lực hút</label>
+            </div>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('spaceCanvas'); const ctx = canvas.getContext('2d');
+        let width, height, moonAngle = 0, isRunning = false, showForces = true;
+        const SUN_RADIUS = 60, EARTH_RADIUS = 50, MOON_RADIUS = 15, ORBIT_RADIUS = 200, WATER_BASE_RADIUS = 55;
+        const stars = []; for(let i=0; i<200; i++) stars.push({x: Math.random(), y: Math.random(), size: Math.random()*2, alpha: Math.random()});
+        const slider = document.getElementById('moonSlider'), btnAuto = document.getElementById('btnAuto'), checkForce = document.getElementById('checkForce'), statusDisplay = document.getElementById('status-display'), descDisplay = document.getElementById('desc-display');
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
+        function drawBackground() {
+            ctx.fillStyle = '#0b0b15'; ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = 'white'; stars.forEach(star => { ctx.globalAlpha = Math.random()>0.95?0:star.alpha; ctx.beginPath(); ctx.arc(star.x*width, star.y*height, star.size, 0, Math.PI*2); ctx.fill(); }); ctx.globalAlpha = 1.0;
+        }
+        function drawSun() {
+            const sunX = width - 100, sunY = height / 2;
+            const gradient = ctx.createRadialGradient(sunX, sunY, SUN_RADIUS/4, sunX, sunY, SUN_RADIUS*2); gradient.addColorStop(0, '#fffeba'); gradient.addColorStop(0.2, '#ff8c00'); gradient.addColorStop(1, 'rgba(255, 140, 0, 0)');
+            ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(sunX, sunY, SUN_RADIUS*2, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#ffae00'; ctx.beginPath(); ctx.arc(sunX, sunY, SUN_RADIUS, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = 'white'; ctx.font = '14px Arial'; ctx.textAlign = 'center'; ctx.fillText("MẶT TRỜI", sunX, sunY + SUN_RADIUS + 20);
+            if (showForces) drawArrow(width/2 + 80, height/2, width/2 + 150, height/2, "rgba(255, 165, 0, 0.6)", "Lực Mặt Trời");
+        }
+        function drawSystem() {
+            const centerX = width/2, centerY = height/2, rad = moonAngle * (Math.PI/180);
+            const sunInfluence = 10 * Math.cos(2 * rad), totalBulge = 20 + sunInfluence;
+            ctx.save(); ctx.translate(centerX, centerY); ctx.rotate(rad);
+            ctx.fillStyle = 'rgba(65, 184, 255, 0.5)'; ctx.beginPath(); ctx.ellipse(0, 0, WATER_BASE_RADIUS + totalBulge, WATER_BASE_RADIUS - (totalBulge/3), 0, 0, Math.PI*2); ctx.fill();
+            ctx.strokeStyle = 'rgba(100, 200, 255, 0.8)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+            ctx.fillStyle = '#1a8cff'; ctx.beginPath(); ctx.arc(centerX, centerY, EARTH_RADIUS, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#4caf50'; ctx.beginPath(); ctx.arc(centerX-10, centerY-10, 15, 0, Math.PI*2); ctx.arc(centerX+20, centerY+15, 10, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = 'white'; ctx.font = 'bold 12px Arial'; ctx.fillText("TRÁI ĐẤT", centerX, centerY + 5);
+            const moonX = centerX + Math.cos(rad) * ORBIT_RADIUS, moonY = centerY + Math.sin(rad) * ORBIT_RADIUS;
+            ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.arc(centerX, centerY, ORBIT_RADIUS, 0, Math.PI*2); ctx.stroke();
+            ctx.fillStyle = '#dcdcdc'; ctx.beginPath(); ctx.arc(moonX, moonY, MOON_RADIUS, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = 'white'; ctx.fillText("MẶT TRĂNG", moonX, moonY + MOON_RADIUS + 15);
+            if (showForces) drawArrow(centerX + Math.cos(rad) * 60, centerY + Math.sin(rad) * 60, centerX + Math.cos(rad) * 130, centerY + Math.sin(rad) * 130, "rgba(255, 255, 255, 0.8)", "Lực Trăng");
+        }
+        function drawArrow(fx, fy, tx, ty, c, l) {
+            const headlen = 10, dx = tx - fx, dy = ty - fy, angle = Math.atan2(dy, dx);
+            ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(tx, ty);
+            ctx.lineTo(tx - headlen * Math.cos(angle - Math.PI/6), ty - headlen * Math.sin(angle - Math.PI/6)); ctx.moveTo(tx, ty); ctx.lineTo(tx - headlen * Math.cos(angle + Math.PI/6), ty - headlen * Math.sin(angle + Math.PI/6)); ctx.stroke();
+            ctx.fillStyle = c; ctx.font = '10px Arial'; ctx.fillText(l, (fx+tx)/2, (fy+ty)/2 - 5);
+        }
+        function updateStatus() {
+            let angle = moonAngle % 360; if (angle < 0) angle += 360; const tol = 15;
+            if (Math.abs(angle)<tol || Math.abs(angle-360)<tol || Math.abs(angle-180)<tol) { statusDisplay.textContent="TRIỀU CƯỜNG"; statusDisplay.style.color="#ff4d4d"; descDisplay.textContent="Lực hút cộng hưởng làm nước dâng cao nhất!"; }
+            else if (Math.abs(angle-90)<tol || Math.abs(angle-270)<tol) { statusDisplay.textContent="TRIỀU KÉM"; statusDisplay.style.color="#4facfe"; descDisplay.textContent="Lực hút triệt tiêu nhau bớt, nước dâng thấp nhất."; }
+            else { statusDisplay.textContent="Trung bình"; statusDisplay.style.color="#ffd200"; descDisplay.textContent="Mực nước đang thay đổi."; }
+        }
+        function animate() {
+            ctx.clearRect(0, 0, width, height); drawBackground(); drawSun(); drawSystem(); updateStatus();
+            if (isRunning) { moonAngle += 0.5; if (moonAngle >= 360) moonAngle = 0; slider.value = moonAngle; }
+            requestAnimationFrame(animate);
+        }
+        slider.addEventListener('input', (e) => { moonAngle = parseInt(e.target.value); if (isRunning) toggleAuto(); });
+        checkForce.addEventListener('change', (e) => showForces = e.target.checked);
+        btnAuto.addEventListener('click', toggleAuto);
+        function toggleAuto() { isRunning = !isRunning; btnAuto.textContent = isRunning ? "|| Dừng lại" : "▶ Tự động chạy"; btnAuto.classList.toggle('active'); }
+        animate();
+    </script>
+</body>
+</html>
+    </textarea>
+
+    <textarea id="src-h5" style="display:none;">
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng Sóng Biển</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background-color: #e0f7fa; color: #333; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        header { background-color: #0277bd; color: white; width: 100%; text-align: center; padding: 15px 0; }
+        #container { position: relative; width: 90%; max-width: 1000px; margin-top: 20px; background: white; border-radius: 12px; overflow: hidden; }
+        canvas { display: block; width: 100%; height: 400px; background: linear-gradient(to bottom, #87CEEB 0%, #E0F7FA 100%); }
+        #controls { padding: 20px; background-color: #f1f8e9; display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-around; align-items: center; }
+        .btn-toggle { padding: 10px 20px; border: none; border-radius: 25px; cursor: pointer; font-weight: bold; }
+        .btn-off { background-color: #bdbdbd; color: #555; } .btn-on { background-color: #2e7d32; color: white; }
+        #status-bar { width: 100%; height: 20px; background-color: #eee; border-radius: 10px; overflow: hidden; position: relative; }
+        #impact-meter { height: 100%; width: 0%; background: linear-gradient(to right, #4caf50, #ffeb3b, #f44336); transition: width 0.3s ease; }
+        .erosion-warning { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255, 0, 0, 0.8); color: white; padding: 15px; border-radius: 8px; font-weight: bold; display: none; animation: pulse 1s infinite; pointer-events: none; }
+        @keyframes pulse { 0% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.1); } 100% { transform: translate(-50%, -50%) scale(1); } }
+    </style>
+</head>
+<body>
+    <header><h1>Mô Phỏng Sóng Biển & Rừng Phi Lao</h1></header>
+    <div id="container">
+        <canvas id="oceanCanvas"></canvas>
+        <div id="erosionMsg" class="erosion-warning">⚠️ CẢNH BÁO: BỜ BIỂN ĐANG BỊ XÂM THỰC!</div>
+        <div id="controls">
+            <div class="control-group"><label>Sức Gió: <span id="windValue">Nhẹ</span></label><input type="range" id="windRange" min="1" max="10" value="3" step="0.5"></div>
+            <div class="control-group"><button id="treeBtn" class="btn-toggle btn-off" onclick="toggleTrees()">🌱 Trồng Rừng Phi Lao</button></div>
+            <div class="control-group" style="width: 250px;"><label>Nguy cơ xâm thực</label><div id="status-bar"><div id="impact-meter"></div></div><small id="impact-text">Thấp</small></div>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('oceanCanvas'); const ctx = canvas.getContext('2d');
+        let width, height, time = 0, windSpeed = 3, hasTrees = false, currentErosion = 0, targetErosion = 0;
+        const particles = [];
+        function resize() { width = canvas.width = canvas.offsetWidth; height = canvas.height = canvas.offsetHeight; particles.length=0; for(let i=0; i<10; i++) particles.push({x: 50+(i*(width*0.7)/10), baseY: height*0.6}); }
+        window.addEventListener('resize', resize);
+        document.getElementById('windRange').addEventListener('input', (e) => { windSpeed = parseFloat(e.target.value); updateUI(); });
+        function toggleTrees() { hasTrees = !hasTrees; const btn = document.getElementById('treeBtn'); if(hasTrees){btn.className='btn-toggle btn-on'; btn.innerText='🌲 Đã có Rừng';}else{btn.className='btn-toggle btn-off'; btn.innerText='🌱 Trồng Rừng';} updateUI(); }
+        function updateUI() {
+            document.getElementById('windValue').innerText = windSpeed<3?"Nhẹ":windSpeed<7?"Trung Bình":"Mạnh (Bão)";
+            let rawImpact = windSpeed * 10; if (hasTrees) rawImpact *= 0.2;
+            document.getElementById('impact-meter').style.width = rawImpact + "%";
+            const isHighRisk = windSpeed > 5 && !hasTrees;
+            document.getElementById('erosionMsg').style.display = isHighRisk ? "block" : "none";
+            targetErosion = isHighRisk ? 1 : 0;
+            document.getElementById('impact-text').innerText = isHighRisk ? "NGUY HIỂM" : "An Toàn";
+        }
+        function animate() {
+            ctx.clearRect(0, 0, width, height); time++;
+            if(currentErosion < targetErosion) currentErosion += 0.01; if(currentErosion > targetErosion) currentErosion -= 0.01;
+            // Sun & Sky
+            if(windSpeed > 2) { ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth=2; for(let i=0; i<5; i++) { ctx.beginPath(); ctx.moveTo((time*windSpeed*2+i*100)%width, 50+i*30); ctx.lineTo((time*windSpeed*2+i*100)%width+50+windSpeed*10, 50+i*30); ctx.stroke(); } }
+            ctx.fillStyle="#FFD700"; ctx.beginPath(); ctx.arc(60,60,40,0,Math.PI*2); ctx.fill();
+            // Beach
+            let beachStart = 0.75 + currentErosion*0.13, beachX = width*beachStart;
+            ctx.fillStyle = "#F4A460"; ctx.beginPath(); ctx.moveTo(width, height); ctx.lineTo(beachX, height);
+            ctx.bezierCurveTo(width*(0.75+currentErosion*0.15), height*0.7, width*(0.8+currentErosion*0.1), height*0.5, width, height*0.4); ctx.fill();
+            if(hasTrees) { ctx.fillStyle="#2E7D32"; for(let i=0;i<8;i++) { let tx=width*0.82+i*15; ctx.fillRect(tx, height*0.45-60, 4, 60); ctx.beginPath(); ctx.moveTo(tx-10, height*0.45-20); ctx.lineTo(tx+2, height*0.45-90); ctx.lineTo(tx+14, height*0.45-20); ctx.fill(); } }
+            // Ocean
+            ctx.beginPath(); ctx.moveTo(0, height); ctx.lineTo(0, height*0.6);
+            let amp = 10 + windSpeed*3, freq = 0.01 + windSpeed*0.001, speed = time*(0.05+windSpeed*0.01);
+            for(let x=0; x<=width*(beachStart+0.05); x+=5) {
+                let d = 1;
+                if(hasTrees && x>width*0.6) d = Math.max(0.1, (width*0.8-x)/(width*0.2));
+                else if(!hasTrees && x>width*0.65) d = windSpeed>5 ? 0.8 : Math.max(0.5, (beachX-x)/100);
+                let y = height*0.6 + Math.sin(x*freq - speed)*amp*d;
+                if(x>=beachX) y = Math.min(y, height*0.6 + (x-beachX)*0.8);
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(width*(beachStart+0.05), height); ctx.lineTo(0, height);
+            let grad = ctx.createLinearGradient(0, height*0.6, 0, height); grad.addColorStop(0, 'rgba(0,105,148,0.8)'); grad.addColorStop(1, 'rgba(0,60,100,1)');
+            ctx.fillStyle = grad; ctx.fill();
+            // Particles
+            ctx.fillStyle="#FF3D00"; particles.forEach(p => { 
+                let d=1; if(hasTrees && p.x>width*0.6) d = Math.max(0.2, (width*0.8-p.x)/(width*0.2));
+                let y = p.baseY + Math.sin(p.x*freq - speed)*amp*d;
+                ctx.beginPath(); ctx.arc(p.x, y, 4, 0, Math.PI*2); ctx.fill();
+            });
+            requestAnimationFrame(animate);
+        }
+        resize(); updateUI(); animate();
+    </script>
+</body>
+</html>
+    </textarea>
+
+    <textarea id="src-h3" style="display:none;">
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng Núi Lửa 3D</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; display: block; }
+        #ui-layer { position: absolute; top: 15px; left: 15px; background: rgba(255, 255, 255, 0.75); padding: 15px; border-radius: 10px; width: 220px; }
+        button { display: block; width: 100%; padding: 8px; margin: 6px 0; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: white; }
+        .btn-earthquake { background-color: #f39c12; } .btn-erupt { background-color: #e74c3c; } .btn-reset { background-color: #34495e; } .btn-cutaway { background-color: #3498db; }
+        .label { position: absolute; background: rgba(0,0,0,0.5); color: white; padding: 2px 6px; border-radius: 4px; font-size: 11px; display: none; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="label-magma" class="label">Lò Mac-ma</div><div id="label-vent" class="label">Ống phun</div><div id="label-crater" class="label">Miệng núi lửa</div>
+    <div id="ui-layer">
+        <h1>Mô Hình Núi Lửa</h1>
+        <button class="btn-cutaway" onclick="toggleCutaway()">👁️ Bật/Tắt Mặt Cắt</button>
+        <button class="btn-earthquake" onclick="triggerEarthquake()">1. Rung chấn</button>
+        <button class="btn-erupt" onclick="triggerEruption()">2. Phun trào</button>
+        <button class="btn-reset" onclick="resetSim()">Làm mới</button>
+        <div id="status" style="margin-top:10px; font-style:italic;">Trạng thái: Ngủ yên</div>
+    </div>
+    <script>
+        let scene, camera, renderer, controls, volcanoMesh, magmaChamber, mainVent, lavaSurface;
+        let particles=[], smokeParticles=[], risingMagmaParticles=[], isErupting=false, isShaking=false, isCutaway=true;
+        const labels = { magma: { el: document.getElementById('label-magma'), pos: new THREE.Vector3(7,-5,0) }, vent: { el: document.getElementById('label-vent'), pos: new THREE.Vector3(7,0,0) }, crater: { el: document.getElementById('label-crater'), pos: new THREE.Vector3(7,5,0) } };
+        function init() {
+            scene = new THREE.Scene(); scene.background = new THREE.Color(0x87CEEB);
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 1000); camera.position.set(0, 8, 35);
+            renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setSize(window.innerWidth, window.innerHeight); document.getElementById('canvas-container').appendChild(renderer.domElement);
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+            const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(50,50,50); scene.add(dl);
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(200,200), new THREE.MeshLambertMaterial({color:0x4CAF50})); ground.rotation.x = -Math.PI/2; ground.position.y = -5; scene.add(ground);
+            createVolcano(); animate();
+        }
+        function createVolcano() {
+            if(volcanoMesh) scene.remove(volcanoMesh);
+            const geo = isCutaway ? new THREE.CylinderGeometry(1.5,12,10,32,1,false,Math.PI,Math.PI) : new THREE.CylinderGeometry(1.5,12,10,32,1,false,0,Math.PI*2);
+            volcanoMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color:0x5D4037, side:THREE.DoubleSide})); scene.add(volcanoMesh);
+            if(!magmaChamber) { magmaChamber = new THREE.Mesh(new THREE.SphereGeometry(3,32,32), new THREE.MeshBasicMaterial({color:0xFF0000})); magmaChamber.position.y=-5; magmaChamber.scale.y=0.6; scene.add(magmaChamber); }
+            if(!mainVent) { mainVent = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.8,10.1,16), new THREE.MeshBasicMaterial({color:0x8B0000, transparent:true, opacity:0.2})); scene.add(mainVent); }
+            if(!lavaSurface) { lavaSurface = new THREE.Mesh(new THREE.CircleGeometry(1.4,32), new THREE.MeshBasicMaterial({color:0xFF4500})); lavaSurface.rotation.x=-Math.PI/2; lavaSurface.position.y=5.05; scene.add(lavaSurface); }
+            mainVent.visible = isCutaway;
+        }
+        function toggleCutaway() { isCutaway = !isCutaway; createVolcano(); }
+        function triggerEarthquake() { isShaking = true; document.getElementById('status').innerText = "Rung chấn!"; }
+        function triggerEruption() { isErupting = true; isShaking = false; document.getElementById('status').innerText = "PHUN TRÀO!"; }
+        function resetSim() { isErupting = false; isShaking = false; document.getElementById('status').innerText = "Ngủ yên"; particles.forEach(p=>scene.remove(p)); particles=[]; smokeParticles.forEach(p=>scene.remove(p)); smokeParticles=[]; }
+        function animate() {
+            requestAnimationFrame(animate); controls.update();
+            if(isShaking) { camera.position.x += (Math.random()-0.5)*0.2; }
+            if(isErupting) { 
+                const p = new THREE.Mesh(new THREE.SphereGeometry(0.2+Math.random()*0.1), new THREE.MeshBasicMaterial({color:0xFF0000})); 
+                p.position.set(0,5,0); p.userData={v:new THREE.Vector3((Math.random()-0.5), 0.5, (Math.random()-0.5))}; scene.add(p); particles.push(p);
+            }
+            particles.forEach((p,i) => { p.position.add(p.userData.v); p.userData.v.y -= 0.02; if(p.position.y<-5){scene.remove(p); particles.splice(i,1);} });
+            renderer.render(scene, camera);
+        }
+        init();
+        window.addEventListener('resize', ()=>{camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);});
+    </script>
+</body>
+</html>
+    </textarea>
+
+    <script>
+        function loadSim(id, btnElement) {
+            // 1. Highlight nút đang chọn
+            const buttons = document.querySelectorAll('.nav-btn');
+            buttons.forEach(b => b.classList.remove('active'));
+            if (btnElement) btnElement.classList.add('active');
+
+            // 2. Lấy code từ thẻ textarea ẩn
+            const rawCode = document.getElementById('src-' + id).value;
+
+            // 3. Tạo Blob URL để đưa vào iframe (Cách này cô lập hoàn toàn môi trường)
+            const blob = new Blob([rawCode], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+
+            // 4. Gán vào iframe
+            const iframe = document.getElementById('viewport');
+            iframe.src = url;
+
+            // 5. Ẩn màn hình chờ
+            document.getElementById('intro-screen').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
